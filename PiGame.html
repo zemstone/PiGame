@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f2f3f5">
+<title>PI Memory — 원주율 암기 게임</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f2f3f5;--surface:#fff;--surface-2:#f7f8fa;--text:#242832;
+  --muted:#858c98;--line:#e3e6eb;--accent:#426faF;--accent-soft:#eaf0f8;
+  --danger:#c94f4f;--success:#398466;--shadow:0 8px 24px rgba(28,38,52,.06);
+}
+[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#17191d;--surface:#22252b;--surface-2:#292d35;--text:#f1f2f4;
+  --muted:#969da8;--line:#383d46;--accent:#80a9e8;--accent-soft:#2b3a50;
+  --danger:#ef7777;--success:#75bd9c;--shadow:0 8px 24px rgba(0,0,0,.18);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR",sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px;transition:background .2s,color .2s}
+button{font:inherit}
+.app{width:min(100%,520px);display:flex;flex-direction:column;gap:16px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.settings-trigger{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:11px;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:var(--shadow)}
+.settings-layer{position:fixed;inset:0;background:rgba(10,14,20,.48);display:none;align-items:flex-start;justify-content:center;padding:6vh 16px 24px;z-index:20;overflow:auto}
+.settings-layer.open{display:flex}
+.settings-panel{width:min(100%,480px);background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.28)}
+.settings-panel .section-head{margin-bottom:12px}
+.settings-group{padding:14px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:11px}
+.settings-group:first-of-type{border-top:0}
+.settings-description{font-size:11px;color:var(--muted);line-height:1.6}
+.instrument-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.instrument-list label{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+.loading-note{font-size:11px;color:var(--muted)}
+body.modal-open{overflow:hidden}
+.brand{font-size:21px;font-weight:800;letter-spacing:.09em}
+.subtitle{font-size:11px;color:var(--muted);letter-spacing:.12em;margin-top:3px}
+.theme-switch{display:flex;background:var(--surface);border:1px solid var(--line);padding:4px;border-radius:12px;box-shadow:var(--shadow)}
+.theme-switch button{border:0;background:transparent;color:var(--muted);padding:8px 11px;border-radius:8px;cursor:pointer;font-size:12px}
+.theme-switch button.active{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow)}
+.game-head{display:flex;align-items:center;justify-content:space-between;font-weight:700}
+.status{font-size:10px;font-weight:800;letter-spacing:.08em;padding:6px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.status.practice{background:color-mix(in srgb,var(--success) 13%,var(--surface));color:var(--success)}
+.status.over{background:color-mix(in srgb,var(--danger) 13%,var(--surface));color:var(--danger)}
+.status.won{background:color-mix(in srgb,var(--success) 13%,var(--surface));color:var(--success)}
+.pi-display{text-align:center;padding:25px 4px 19px;min-height:110px;overflow-wrap:anywhere}
+.pi-number{font-size:clamp(25px,7vw,37px);font-weight:750;letter-spacing:.045em;font-variant-numeric:tabular-nums;line-height:1.5;overflow-wrap:anywhere}
+.digit-wrong{color:var(--danger);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+.audio-card{display:flex;flex-direction:column;gap:12px}
+.audio-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.audio-title{font-weight:700;font-size:14px}.audio-note{font-size:11px;color:var(--muted);line-height:1.5}
+.audio-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bpm-control{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+.bpm-control input{width:62px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text)}
+.toggle{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+.pi-label{font-size:11px;color:var(--muted);margin-top:8px;letter-spacing:.08em}
+.progress-track{height:7px;background:var(--line);border-radius:20px;overflow:hidden}
+.progress-fill{height:100%;width:0;background:var(--accent);border-radius:20px;transition:width .2s}
+.progress-meta{display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow)}
+.stat-label{font-size:10px;color:var(--muted);letter-spacing:.08em;font-weight:700}
+.stat-value{font-size:27px;font-weight:750;font-variant-numeric:tabular-nums;margin-top:5px}
+.stat-value.accent{color:var(--accent)}.stat-value.danger{color:var(--danger)}
+.keypad-card{padding:18px}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;font-weight:700}
+.section-head small{font-size:11px;color:var(--muted);font-weight:500}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.key{height:57px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);font-size:21px;font-weight:650;cursor:pointer;box-shadow:0 2px 0 color-mix(in srgb,var(--line) 75%,transparent);transition:transform .08s,background .15s,border-color .15s}
+.key:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
+.key:active:not(:disabled){transform:translateY(2px);box-shadow:none}
+.key:disabled{opacity:.45;cursor:not-allowed}
+.key.zero{grid-column:2}
+.helper{text-align:center;color:var(--muted);font-size:11px;margin:13px 0 0}
+.actions{display:flex;gap:9px;flex-wrap:wrap}
+.action{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:11px;padding:11px 14px;font-size:12px;font-weight:650;cursor:pointer}
+.action.primary{background:var(--accent);border-color:var(--accent);color:white}
+.action.active-mode{border-color:var(--success);color:var(--success);background:color-mix(in srgb,var(--success) 10%,var(--surface))}
+.action:hover{filter:brightness(.97)}
+.action:disabled{opacity:.5;cursor:not-allowed}
+.result{display:none}.result.show{display:block}
+.result h2{font-size:18px;margin:0 0 7px}.result p{font-size:13px;color:var(--muted);margin:0 0 15px;line-height:1.6}
+.footer{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;padding:0 3px}
+button:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px}
+@media(max-width:420px){body{padding:16px}.card{padding:17px}.key{height:53px}.stat{padding:11px}.stat-value{font-size:24px}}
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <header class="topbar">
+    <div><div class="brand">PI MEMORY</div><div class="subtitle">THE CIRCLE OF NUMBERS</div></div>
+    <div class="top-actions">
+      <div class="theme-switch" role="group" aria-label="테마 선택">
+        <button id="lightBtn" class="active" type="button" aria-pressed="true">Light</button>
+        <button id="darkBtn" type="button" aria-pressed="false">Dark</button>
+      </div>
+      <button class="settings-trigger" id="settingsOpen" type="button" aria-haspopup="dialog" aria-expanded="false">⚙ 설정</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="game-head"><span>원주율 암기</span><span class="status" id="status">PLAYING</span></div>
+    <div class="pi-display">
+      <div class="pi-number" id="piNumber">3.</div>
+      <div class="pi-label" id="digitCount">0 / 1,000 DIGITS</div>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-meta"><span>진행률</span><span id="progressText">0%</span></div>
+  </section>
+
+  <section class="stats" aria-label="게임 기록">
+    <div class="stat"><div class="stat-label">COMBO</div><div class="stat-value accent" id="combo">0</div></div>
+    <div class="stat"><div class="stat-label">MISTAKES</div><div class="stat-value" id="mistakes">0</div></div>
+    <div class="stat"><div class="stat-label">BEST COMBO</div><div class="stat-value" id="best">0</div></div>
+  </section>
+
+  <section class="card keypad-card">
+    <div class="section-head"><span>숫자 키패드</span><small>0 – 9</small></div>
+    <div class="keypad" id="keypad">
+      <button class="key" data-number="1">1</button><button class="key" data-number="2">2</button><button class="key" data-number="3">3</button>
+      <button class="key" data-number="4">4</button><button class="key" data-number="5">5</button><button class="key" data-number="6">6</button>
+      <button class="key" data-number="7">7</button><button class="key" data-number="8">8</button><button class="key" data-number="9">9</button>
+      <button class="key zero" data-number="0">0</button>
+    </div>
+    <p class="helper" id="helperText">정답 숫자를 입력하세요. 오답 3회 누적 시 게임이 종료됩니다.</p>
+  </section>
+
+  <section class="card result" id="result" aria-live="polite">
+    <h2 id="resultTitle">게임 종료</h2>
+    <p id="resultText"></p>
+    <button class="action primary" id="resultRestart">다시 도전하기</button>
+  </section>
+
+  <div class="settings-layer" id="settingsLayer">
+    <section class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="section-head">
+        <span id="settingsTitle">게임 설정</span>
+        <button class="action" id="settingsClose" type="button">닫기 ✕</button>
+      </div>
+      <div class="settings-group">
+        <div><strong>배경 음악</strong><div class="settings-description">원주율 1,000,000자리를 인디 록 멜로디로 변환합니다. 게임 진행과 독립적으로 연주되며, 게임 오버 후에도 계속됩니다.</div></div>
+        <div class="audio-controls">
+          <button class="action primary" id="musicBtn" type="button">배경음 재생</button>
+          <button class="action" id="musicStopBtn" type="button">정지</button>
+          <span class="status" id="musicState">STOPPED</span>
+        </div>
+        <label class="bpm-control">BPM <input id="bpmInput" type="number" min="70" max="180" value="118"></label>
+        <div class="settings-description">추천: 118 BPM · 4/4박자. 인디 록 특유의 경쾌한 드라이브와 길게 이어지는 멜로디를 위한 설정입니다.</div>
+      </div>
+      <div class="settings-group">
+        <strong>편성</strong>
+        <div class="instrument-list">
+          <label><input type="checkbox" id="instViolin" checked> 바이올린</label>
+          <label><input type="checkbox" id="instPiano" checked> 피아노</label>
+          <label><input type="checkbox" id="instDrums" checked> 드럼</label>
+          <label><input type="checkbox" id="instBass" checked> 베이스</label>
+          <label><input type="checkbox" id="instElectric" checked> 일렉 기타</label>
+        </div>
+        <div class="settings-description">밝은 메이저 계열 코드, 하이 바이올린 멜로디, 길게 지속되는 기타 코드, 변주가 있는 드럼 그루브를 사용합니다. 악기 음색은 Web Audio 합성으로 근사합니다.</div>
+      </div>
+      <div class="settings-group">
+        <strong>게임 효과</strong>
+        <label class="toggle"><input type="checkbox" id="sfxToggle" checked> 효과음 사용</label>
+        <div class="settings-description">라이트: 자갈처럼 가벼운 사각거림 / 다크: 낮고 묵직한 타격음. 오답 진동은 지원 기기에서 작동합니다.</div>
+      </div>
+      <div class="loading-note" id="dataStatus">원주율 데이터 확인 중…</div>
+    </section>
+  </div>
+
+  <div class="actions">
+    <button class="action" id="modeBtn" type="button">연습 모드로 전환</button>
+    <button class="action" id="restartBtn" type="button">초기화</button>
+  </div>
+  <footer class="footer"><span>PI MEMORY · VERSION 1.0</span><span>1,000 DIGITS CHALLENGE</span></footer>
+</main>
+<script>
+(() => {
+  "use strict";
+  const REPO = "https://raw.githubusercontent.com/eneko/Pi/master/";
+  const GAME_FILE = "Pi1KDP.txt";
+  const MUSIC_FILE = "Pi1MDP.txt";
+  const FALLBACK = "1415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679";
+  const $ = id => document.getElementById(id);
+  let gameDigits = FALLBACK, musicDigits = "";
+  let entries = [], mistakes = 0, combo = 0, best = 0, status = "playing", mode = "real";
+  let audioCtx = null, musicTimer = null, musicIndex = 0, musicPlaying = false, nextNoteAt = 0;
+  let currentTheme = "light";
+  // Bright D-major / indie-pop palette. Each digit maps to a stable pitch.
+  const SCALE = [587.33,659.25,739.99,783.99,880.00,987.77,1108.73,1174.66,1318.51,1479.98];
+  // D - A - Bm - G progression, voiced for a warm, uplifting indie-rock feel.
+  const CHORDS = [
+    [0,2,4], [7,9,2], [9,1,4], [5,7,9]
+  ];
+
+  try { best = Number(localStorage.getItem("pi-memory-best") || 0); } catch (_) {}
+
+  function extractDigits(text) {
+    let digits = String(text || "").replace(/[^0-9]/g, "");
+    if (digits.startsWith("3")) digits = digits.slice(1);
+    return digits;
+  }
+
+  async function loadPiData() {
+    const statusEl = $("dataStatus");
+    try {
+      const response = await fetch(REPO + GAME_FILE, {cache:"force-cache"});
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const digits = extractDigits(await response.text());
+      if (digits.length < 1000) throw new Error("게임 데이터가 1,000자보다 짧습니다.");
+      gameDigits = digits.slice(0, 1000);
+      statusEl.textContent = `게임 데이터: ${GAME_FILE} · ${gameDigits.length.toLocaleString()}자리 로드 완료`;
+      render();
+    } catch (error) {
+      gameDigits = FALLBACK;
+      statusEl.textContent = "게임 데이터 로드 실패: 기본 100자리 데이터로 실행합니다. 인터넷 연결을 확인하세요.";
+      render();
+    }
+  }
+
+  function render() {
+    const isPractice = mode === "practice";
+    $("piNumber").replaceChildren(document.createTextNode("3."));
+    entries.forEach(entry => {
+      const span = document.createElement("span");
+      span.textContent = entry.digit;
+      if (!entry.correct) span.className = "digit-wrong";
+      $("piNumber").appendChild(span);
+    });
+    $("digitCount").textContent = `${entries.length.toLocaleString()} / ${gameDigits.length.toLocaleString()} DIGITS`;
+    const progress = Math.round(entries.length / gameDigits.length * 100);
+    $("progressFill").style.width = progress + "%";
+    $("progressText").textContent = progress + "%";
+    $("combo").textContent = combo;
+    $("mistakes").textContent = `${mistakes}`;
+    $("mistakes").classList.toggle("danger", !isPractice && mistakes >= 2);
+    $("best").textContent = best;
+
+    if (status === "won") {
+      $("status").textContent = "COMPLETED";
+      $("status").className = "status won";
+    } else if (status === "over") {
+      $("status").textContent = "GAME OVER";
+      $("status").className = "status over";
+    } else if (isPractice) {
+      $("status").textContent = "PRACTICE";
+      $("status").className = "status practice";
+    } else {
+      $("status").textContent = "PLAYING";
+      $("status").className = "status";
+    }
+
+    $("modeBtn").textContent = isPractice ? "실전 모드로 전환" : "연습 모드로 전환";
+    $("modeBtn").classList.toggle("active-mode", isPractice);
+    $("helperText").textContent = isPractice
+      ? "연습 모드입니다. 오답을 입력해도 게임이 종료되지 않습니다."
+      : "정답 숫자를 입력하세요. 오답 3회 누적 시 게임이 종료됩니다.";
+
+    $("result").classList.toggle("show", status !== "playing");
+    $("keypad").querySelectorAll("button").forEach(button => button.disabled = status !== "playing");
+    if (status === "won") {
+      $("resultTitle").textContent = `${gameDigits.length.toLocaleString()}자리 완성!`;
+      $("resultText").textContent = `원주율 소수점 이하 ${gameDigits.length.toLocaleString()}자리를 모두 입력했습니다. 누적 오답 ${mistakes}회, 최고 콤보는 ${best}입니다.`;
+    } else if (status === "over") {
+      $("resultTitle").textContent = "게임 종료";
+      $("resultText").textContent = `${entries.length}번째 자리까지 진행했습니다. 붉은 숫자는 오답으로 공개된 정답입니다. 최고 콤보는 ${best}입니다.`;
+    }
+  }
+
+  function getAudio() {
+    if (!audioCtx) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) audioCtx = new AudioContextClass();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playTone(freq, duration, type = "sine", volume = 0.08, when = 0) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime + when;
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(volume, t + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); osc.stop(t + duration + 0.025);
+  }
+
+  function playWrongSfx() {
+    if (!$("sfxToggle").checked) return;
+    const ctx = getAudio();
+    if (!ctx) return;
+    if (currentTheme === "dark") {
+      playTone(115, 0.16, "triangle", 0.12);
+      playTone(78, 0.20, "sine", 0.07, 0.025);
+    } else {
+      const length = Math.floor(ctx.sampleRate * 0.12);
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        const fade = Math.pow(1 - i / length, 2);
+        data[i] = (Math.random() * 2 - 1) * fade * (i % 3 === 0 ? 0.8 : 0.35);
+      }
+      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+      source.buffer = buffer; filter.type = "lowpass"; filter.frequency.value = 1800;
+      gain.gain.value = 0.16;
+      source.connect(filter); filter.connect(gain); gain.connect(ctx.destination); source.start();
+    }
+  }
+  function playCorrectSfx() {
+    if (!$("sfxToggle").checked) return;
+    if (currentTheme === "light") playTone(740, 0.055, "sine", 0.035);
+    else playTone(520, 0.075, "triangle", 0.035);
+  }
+  function vibrateOnError() {
+    if ("vibrate" in navigator) navigator.vibrate([45, 35, 65]);
+  }
+
+  function inputDigit(digit) {
+    if (status !== "playing") return;
+    const expected = gameDigits[entries.length];
+    if (digit === expected) {
+      entries.push({digit: expected, correct: true});
+      combo++;
+      best = Math.max(best, combo);
+      try { localStorage.setItem("pi-memory-best", String(best)); } catch (_) {}
+      playCorrectSfx();
+    } else {
+      entries.push({digit: expected, correct: false});
+      mistakes++; combo = 0;
+      playWrongSfx(); vibrateOnError();
+      if (mode === "real" && mistakes >= 3) status = "over";
+    }
+    if (entries.length >= gameDigits.length && status === "playing") status = "won";
+    render();
+  }
+  function toggleMode() {
+    if (mode === "real") {
+      mode = "practice";
+      if (status === "over" && entries.length < gameDigits.length) status = "playing";
+    } else {
+      mode = "real";
+      if (entries.length >= gameDigits.length) status = "won";
+      else if (mistakes >= 3) status = "over";
+      else status = "playing";
+    }
+    render();
+  }
+  function restart() {
+    entries = []; mistakes = 0; combo = 0; status = "playing";
+    render();
+  }
+
+  function violin(freq, t, dur, velocity=1) {
+    if (!$("instViolin").checked) return;
+    const ctx = audioCtx;
+    const osc = ctx.createOscillator(), sub = ctx.createOscillator(), vibrato = ctx.createOscillator();
+    const vibGain = ctx.createGain(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    osc.type = "sawtooth"; sub.type = "triangle";
+    osc.frequency.setValueAtTime(freq, t);
+    sub.frequency.setValueAtTime(freq * 2.002, t);
+    vibrato.frequency.value = 5.4; vibGain.gain.value = 2.1;
+    vibrato.connect(vibGain); vibGain.connect(osc.frequency);
+    filter.type = "lowpass"; filter.frequency.value = 3900; filter.Q.value = .45;
+    gain.gain.setValueAtTime(.0001, t);
+    gain.gain.linearRampToValueAtTime(.025 * velocity, t + .18);
+    gain.gain.setValueAtTime(.022 * velocity, Math.max(t + .19, t + dur - .12));
+    gain.gain.linearRampToValueAtTime(.0001, t + dur);
+    osc.connect(filter); sub.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); sub.start(t); vibrato.start(t);
+    osc.stop(t + dur + .03); sub.stop(t + dur + .03); vibrato.stop(t + dur + .03);
+  }
+
+  function piano(freq, t, dur, velocity=1) {
+    if (!$("instPiano").checked) return;
+    const ctx = audioCtx, out = ctx.createGain();
+    out.gain.setValueAtTime(.0001, t);
+    out.gain.linearRampToValueAtTime(.075 * velocity, t + .008);
+    out.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    [1,2,3,4.01].forEach((partial,i) => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = i < 2 ? "triangle" : "sine";
+      osc.frequency.value = freq * partial;
+      g.gain.value = [1,.27,.10,.035][i];
+      osc.connect(g); g.connect(out); osc.start(t); osc.stop(t + dur + .04);
+    });
+    out.connect(ctx.destination);
+  }
+
+  function bass(freq, t, dur) {
+    if (!$("instBass").checked) return;
+    const ctx=audioCtx, osc=ctx.createOscillator(), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
+    osc.type="triangle"; osc.frequency.setValueAtTime(freq/2,t);
+    filter.type="lowpass"; filter.frequency.value=360;
+    gain.gain.setValueAtTime(.0001,t);
+    gain.gain.linearRampToValueAtTime(.105,t+.018);
+    gain.gain.setValueAtTime(.085,Math.max(t+.02,t+dur-.04));
+    gain.gain.linearRampToValueAtTime(.0001,t+dur);
+    osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); osc.stop(t+dur+.03);
+  }
+
+  function electricGuitar(freq,t,dur,velocity=1) {
+    if (!$("instElectric").checked) return;
+    const ctx=audioCtx;
+    const out=ctx.createGain(), filter=ctx.createBiquadFilter();
+    const delay=ctx.createDelay(.5), feedback=ctx.createGain(), delayGain=ctx.createGain();
+    filter.type="lowpass"; filter.frequency.value=2600;
+    out.gain.setValueAtTime(.0001,t);
+    out.gain.linearRampToValueAtTime(.045*velocity,t+.025);
+    out.gain.setValueAtTime(.038*velocity,Math.max(t+.03,t+dur-.16));
+    out.gain.linearRampToValueAtTime(.0001,t+dur);
+    delay.delayTime.value=.28; feedback.gain.value=.19; delayGain.gain.value=.24;
+    [0,.8].forEach((detune,i)=>{
+      const osc=ctx.createOscillator(), shaper=ctx.createWaveShaper();
+      const curve=new Float32Array(512);
+      for(let j=0;j<512;j++){const x=j*2/511-1;curve[j]=Math.tanh(x*1.65);}
+      shaper.curve=curve; osc.type="sawtooth"; osc.frequency.value=freq; osc.detune.value= i===0 ? -detune : detune;
+      osc.connect(shaper); shaper.connect(filter); osc.start(t); osc.stop(t+dur+.04);
+    });
+    filter.connect(out); out.connect(ctx.destination);
+    out.connect(delay); delay.connect(feedback); feedback.connect(delay); delay.connect(delayGain); delayGain.connect(ctx.destination);
+  }
+
+  function kick(t, strength=1) {
+    if (!$("instDrums").checked) return;
+    const ctx=audioCtx, osc=ctx.createOscillator(), gain=ctx.createGain();
+    osc.type="sine"; osc.frequency.setValueAtTime(125,t); osc.frequency.exponentialRampToValueAtTime(48,t+.105);
+    gain.gain.setValueAtTime(.0001,t); gain.gain.exponentialRampToValueAtTime(.22*strength,t+.004);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+.19);
+    osc.connect(gain); gain.connect(ctx.destination); osc.start(t); osc.stop(t+.20);
+  }
+
+  function noiseDrum(t, kind="snare", strength=1) {
+    if (!$("instDrums").checked) return;
+    const ctx=audioCtx;
+    const length=Math.floor(ctx.sampleRate*(kind==="hat"?.035:kind==="snare"?.16:.10));
+    const buffer=ctx.createBuffer(1,length,ctx.sampleRate), data=buffer.getChannelData(0);
+    for(let i=0;i<length;i++) data[i]=(Math.random()*2-1)*Math.pow(1-i/length,kind==="hat"?3:1.5);
+    const src=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
+    src.buffer=buffer; filter.type="highpass";
+    filter.frequency.value=kind==="hat"?6500:kind==="snare"?1300:2200;
+    const peak=kind==="hat"?.022:kind==="snare"?.105:.045;
+    gain.gain.setValueAtTime(.0001,t); gain.gain.exponentialRampToValueAtTime(peak*strength,t+.003);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+(kind==="hat"?.04:kind==="snare"?.17:.11));
+    src.connect(filter); filter.connect(gain); gain.connect(ctx.destination); src.start(t);
+  }
+
+  function schedulePiMusic() {
+    if (!musicPlaying || !musicDigits) return;
+    const ctx = getAudio();
+    if (!ctx) return;
+    const bpm = Math.max(70, Math.min(180, Number($("bpmInput").value) || 118));
+    const beat = 60 / bpm;
+    const eighth = beat / 2;
+
+    while (musicIndex < musicDigits.length && nextNoteAt < ctx.currentTime + .18) {
+      const digit = Number(musicDigits[musicIndex]);
+      const freq = SCALE[digit];
+      const t = Math.max(ctx.currentTime, nextNoteAt);
+      const beatInBar = musicIndex % 4;
+      const bar = Math.floor(musicIndex / 4);
+      const chord = CHORDS[bar % CHORDS.length];
+      const chordFreqs = [
+        SCALE[chord[0]] / 2,
+        SCALE[chord[1]] / 2,
+        SCALE[chord[2]] / 2
+      ];
+
+      const violinFreq = freq * ((bar % 4 === 3 && beatInBar >= 2) ? 2 : 1);
+      violin(violinFreq, t, beat * 1.72, beatInBar === 0 ? 1.18 : .92);
+
+      if (beatInBar === 0 || beatInBar === 2) {
+        chord.forEach((degree, i) => piano(SCALE[degree] / 2, t, beat * .92, i === 0 ? .95 : .68));
+      }
+      if (beatInBar === 1 || beatInBar === 3) {
+        piano(freq, t, beat * .42, .38);
+      }
+
+      const bassRoot = chordFreqs[0];
+      const bassFifth = bassRoot * 1.5;
+      bass((beatInBar === 2 || digit % 3 === 0) ? bassFifth : bassRoot, t, beat * .82);
+
+      if (beatInBar === 0) kick(t, 1.0);
+      if (beatInBar === 2) kick(t, bar % 4 === 3 ? 1.2 : .82);
+      if (beatInBar === 1 || beatInBar === 3) noiseDrum(t, "snare", beatInBar === 3 ? 1.08 : .9);
+      noiseDrum(t, "hat", .8);
+      if ((bar + digit) % 3 !== 0) noiseDrum(t + eighth, "hat", .55);
+      if (bar % 4 === 3 && beatInBar === 3) {
+        noiseDrum(t + beat * .50, "snare", .45);
+        noiseDrum(t + beat * .75, "snare", .65);
+      }
+
+      if (beatInBar === 0) {
+        chord.forEach((degree, i) => electricGuitar(SCALE[degree] / 2, t, beat * 3.65, i === 0 ? .95 : .62));
+      }
+      if (beatInBar === 2 && digit % 4 === 0) {
+        electricGuitar(freq, t, beat * 1.65, .5);
+      }
+
+      nextNoteAt += beat;
+      musicIndex++;
+      if (musicIndex % 100 === 0) $("musicState").textContent = `PLAYING · ${musicIndex.toLocaleString()} / ${musicDigits.length.toLocaleString()}`;
+    }
+    if (musicIndex >= musicDigits.length) {
+      musicPlaying = false; clearInterval(musicTimer); musicTimer = null;
+      $("musicState").textContent = "FINISHED";
+      $("musicBtn").textContent = "처음부터 재생";
+    }
+  }
+
+  async function startMusic() {
+    getAudio();
+    if (!audioCtx) { $("musicState").textContent = "UNAVAILABLE"; return; }
+    if (musicPlaying) return;
+    $("musicState").textContent = "LOADING";
+    $("musicBtn").disabled = true;
+    try {
+      if (!musicDigits) {
+        const response = await fetch(REPO + MUSIC_FILE, {cache:"force-cache"});
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        musicDigits = extractDigits(await response.text());
+        if (musicDigits.length < 1000000) throw new Error("Pi1MDP.txt에서 1,000,000자리를 확인하지 못했습니다.");
+      }
+      if (musicIndex >= musicDigits.length) musicIndex = 0;
+      musicPlaying = true;
+      nextNoteAt = audioCtx.currentTime + .05;
+      $("musicState").textContent = `PLAYING · ${musicIndex.toLocaleString()} / ${musicDigits.length.toLocaleString()}`;
+      $("musicBtn").textContent = "연주 중…";
+      musicTimer = setInterval(schedulePiMusic, 25);
+      schedulePiMusic();
+    } catch (error) {
+      $("musicState").textContent = "DATA ERROR";
+      $("dataStatus").textContent = "Pi1MDP.txt를 불러오지 못했습니다. 인터넷 연결을 확인하세요.";
+      console.error(error);
+    } finally {
+      $("musicBtn").disabled = false;
+    }
+  }
+  function stopMusic(resetPosition=true) {
+    musicPlaying=false;
+    if(musicTimer) clearInterval(musicTimer);
+    musicTimer=null;
+    if(resetPosition) musicIndex=0;
+    $("musicState").textContent="STOPPED";
+    $("musicBtn").textContent="배경음 재생";
+  }
+
+  function openSettings() {
+    $("settingsLayer").classList.add("open");
+    document.body.classList.add("modal-open");
+    $("settingsOpen").setAttribute("aria-expanded","true");
+  }
+  function closeSettings() {
+    $("settingsLayer").classList.remove("open");
+    document.body.classList.remove("modal-open");
+    $("settingsOpen").setAttribute("aria-expanded","false");
+  }
+  $("settingsOpen").addEventListener("click",openSettings);
+  $("settingsClose").addEventListener("click",closeSettings);
+  $("settingsLayer").addEventListener("click",e=>{if(e.target===$("settingsLayer"))closeSettings();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeSettings();restart();}});
+  $("keypad").addEventListener("click",event=>{
+    const button=event.target.closest("[data-number]");
+    if(button)inputDigit(button.dataset.number);
+  });
+  document.addEventListener("keydown",event=>{
+    if(/^[0-9]$/.test(event.key)&&!event.repeat)inputDigit(event.key);
+  });
+  $("restartBtn").addEventListener("click",restart);
+  $("resultRestart").addEventListener("click",restart);
+  $("modeBtn").addEventListener("click",toggleMode);
+  $("musicBtn").addEventListener("click",startMusic);
+  $("musicStopBtn").addEventListener("click",()=>stopMusic(true));
+
+  function setTheme(theme) {
+    currentTheme=theme; document.documentElement.dataset.theme=theme;
+    const dark=theme==="dark";
+    $("lightBtn").classList.toggle("active",!dark); $("darkBtn").classList.toggle("active",dark);
+    $("lightBtn").setAttribute("aria-pressed",String(!dark)); $("darkBtn").setAttribute("aria-pressed",String(dark));
+    document.querySelector('meta[name="theme-color"]').content=dark?"#17191d":"#f2f3f5";
+    try{localStorage.setItem("pi-memory-theme",theme);}catch(_){}
+  }
+  $("lightBtn").addEventListener("click",()=>setTheme("light"));
+  $("darkBtn").addEventListener("click",()=>setTheme("dark"));
+  try{setTheme(localStorage.getItem("pi-memory-theme")==="dark"?"dark":"light");}catch(_){setTheme("light");}
+  render();
+  loadPiData();
+})();
+</script>
+</body>
+</html>
